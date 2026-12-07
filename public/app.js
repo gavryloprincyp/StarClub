@@ -1298,6 +1298,8 @@ function renderPriceCheckResult(data, barcode, debug = null) {
       </article>`;
     slot.classList.add('visible');
     screen?.classList.add('has-result');
+    syncMoreViewport();
+    requestAnimationFrame(syncMoreViewport);
     bindPriceCheckResultActions();
     return;
   }
@@ -1320,6 +1322,8 @@ function renderPriceCheckResult(data, barcode, debug = null) {
     </article>`;
   slot.classList.add('visible');
   screen?.classList.add('has-result');
+  syncMoreViewport();
+  requestAnimationFrame(syncMoreViewport);
   bindPriceCheckResultActions();
 }
 
@@ -2441,7 +2445,11 @@ function syncMoreViewport() {
     $app.style.setProperty('--more-content-height', `${navTop}px`);
   }
   if (document.body.classList.contains('priceCheck-route')) {
-    $app.style.setProperty('--price-content-height', `${navTop}px`);
+    const viewport = window.visualViewport;
+    const visualBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    const screenTop = $app.getBoundingClientRect().top;
+    const height = Math.max(0, Math.min(navTop, visualBottom) - screenTop);
+    $app.style.setProperty('--price-content-height', `${height}px`);
   }
 }
 function commitScreen(html) {
@@ -2455,9 +2463,12 @@ function commitScreen(html) {
     moreViewportObserver.observe($nav);
     window.addEventListener('resize', syncMoreViewport);
     window.visualViewport?.addEventListener('resize', syncMoreViewport);
+    window.visualViewport?.addEventListener('scroll', syncMoreViewport);
     tg?.onEvent?.('viewportChanged', syncMoreViewport);
   }
+  document.body.classList.toggle('price-check-android', state.route === 'priceCheck' && isAndroidPriceScanner());
   syncMoreViewport();
+  if (state.route === 'priceCheck') requestAnimationFrame(syncMoreViewport);
   bindEvents();
 }
 async function render({ reuseLoaded = false } = {}) {

@@ -1,14 +1,12 @@
-import initSqlJs from 'sql.js';
+import { DatabaseSync } from 'node:sqlite';
 import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
 import postgres from 'postgres';
-import { createRequire } from 'module';
 
 dotenv.config();
 
-const require = createRequire(import.meta.url);
 const dbFile = process.env.DATABASE_FILE || './data/star-club.sqlite';
 const resolvedDbFile = path.resolve(process.cwd(), dbFile);
 fs.mkdirSync(path.dirname(resolvedDbFile), { recursive: true });
@@ -18,7 +16,57 @@ let initialized = false;
 let transactionDepth = 0;
 let postgresClient = null;
 let postgresPersistenceReady = false;
-let pendingPostgresSnapshot = null;
+let dirtyGeneration = 0;
+let persistedGeneration = 0;
+let persistenceTimer = null;
+let dirtyTrackingReady = false;
+let forceFullMirror = true;
+let allowInitialRewardSeed = false;
+const retryTables = new Set();
+const pgSchemaReady = new Set();
+let persistedChecksum = null;
+
+// Native SQLite preserves the existing SQL dialect, constraints, IDs and snapshot format.
+// DELETE journaling guarantees the main file contains committed data (no WAL sidecar).
+function openNativeDb() {
+  const native = new DatabaseSync(resolvedDbFile, { enableForeignKeyConstraints: false });
+  native.exec('PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;');
+  return {
+    native,
+    exec(sql) {
+      if (/^\s*(SELECT|PRAGMA)\b/i.test(sql)) {
+        const rows = native.prepare(sql).all();
+        return rows.length ? [{ columns: Object.keys(rows[0]), values: rows.map(Object.values) }] : [];
+      }
+      native.exec(sql);
+      return [];
+    },
+    run(sql) { native.exec(sql); },
+    close() { native.close(); }
+  };
+}
+
+function installDirtyTracking() {
+  innerDb.native.exec('CREATE TEMP TABLE starclub_dirty_tables (name TEXT PRIMARY KEY)');
+  const names = innerDb.native.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all();
+  for (const { name } of names) {
+    const literal = "'" + name.replace(/'/g, "''") + "'";
+    for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
+      const trigger = quoteSqliteIdentifier(`starclub_dirty_${name}_${operation}`);
+      innerDb.native.exec(`CREATE TEMP TRIGGER ${trigger} AFTER ${operation} ON main.${quoteSqliteIdentifier(name)} BEGIN
+        INSERT INTO starclub_dirty_tables(name) VALUES(${literal}) ON CONFLICT(name) DO NOTHING;
+      END`);
+    }
+  }
+  dirtyTrackingReady = true;
+}
+function takeDirtyTables() {
+  const names = new Set(retryTables);
+  retryTables.clear();
+  for (const row of innerDb.native.prepare('SELECT name FROM temp.starclub_dirty_tables').all()) names.add(row.name);
+  innerDb.native.exec('DELETE FROM temp.starclub_dirty_tables');
+  return names;
+}
 let postgresPersistWorker = null;
 let lastPostgresPersistError = null;
 
@@ -48,79 +96,66 @@ function normalizePgValue(value) {
   return value;
 }
 
-function buildRelationalSnapshot() {
-  ensureDb();
-  const tableListResult = innerDb.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-  const tableNames = (tableListResult?.[0]?.values || []).map((row) => String(row[0]));
+function buildRelationalSnapshot(snapshotDb, onlyTables = null) {
+  const tableNames = snapshotDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name);
   const tables = [];
-
   for (const tableName of tableNames) {
+    if (onlyTables && !onlyTables.has(tableName)) continue;
     const tableIdent = quoteSqliteIdentifier(tableName);
-    const info = innerDb.exec(`PRAGMA table_info(${tableIdent})`);
-    const columns = (info?.[0]?.values || []).map((row) => ({
-      name: String(row[1]),
-      sqliteType: String(row[2] || ''),
-      pgType: mapSqliteTypeToPostgres(row[2])
+    const columns = snapshotDb.prepare(`PRAGMA table_info(${tableIdent})`).all().map(row => ({
+      name: String(row.name), pgType: mapSqliteTypeToPostgres(row.type)
     }));
     if (!columns.length) continue;
-
-    const selected = innerDb.exec(`SELECT * FROM ${tableIdent}`);
-    const rows = (selected?.[0]?.values || []).map((row) => row.map(normalizePgValue));
-    tables.push({ name: tableName, columns, rows });
+    const count = Number(snapshotDb.prepare(`SELECT COUNT(*) AS c FROM ${tableIdent}`).get().c);
+    tables.push({ name: tableName, columns, count });
   }
-
   return tables;
 }
 
-async function syncRelationalTablesToPostgres(sql, tables, checksum) {
+async function syncRelationalTablesToPostgres(sql, snapshotDb, tables, checksum, fullMirror) {
   for (const table of tables) {
     const tableIdent = quotePgIdentifier(table.name);
     const columnDefs = table.columns
       .map((column) => `${quotePgIdentifier(column.name)} ${column.pgType}`)
       .join(', ');
 
-    await sql.unsafe(`CREATE TABLE IF NOT EXISTS ${tableIdent} (${columnDefs})`);
-
-    for (const column of table.columns) {
-      await sql.unsafe(
-        `ALTER TABLE ${tableIdent} ADD COLUMN IF NOT EXISTS ${quotePgIdentifier(column.name)} ${column.pgType}`
-      );
+    if (!pgSchemaReady.has(table.name)) {
+      await sql.unsafe(`CREATE TABLE IF NOT EXISTS ${tableIdent} (${columnDefs})`);
+      for (const column of table.columns) {
+        await sql.unsafe(`ALTER TABLE ${tableIdent} ADD COLUMN IF NOT EXISTS ${quotePgIdentifier(column.name)} ${column.pgType}`);
+      }
     }
-
     await sql.unsafe(`TRUNCATE TABLE ${tableIdent}`);
+    if (!table.count) continue;
 
-    if (!table.rows.length) continue;
-
-    const columnList = table.columns.map((column) => quotePgIdentifier(column.name)).join(', ');
-    const columnCount = table.columns.length;
-    const batchSize = Math.max(1, Math.min(250, Math.floor(60000 / Math.max(1, columnCount))));
-
-    for (let offset = 0; offset < table.rows.length; offset += batchSize) {
-      const batch = table.rows.slice(offset, offset + batchSize);
+    const columnList = table.columns.map(column => quotePgIdentifier(column.name)).join(', ');
+    const batchSize = Math.max(1, Math.min(250, Math.floor(60000 / table.columns.length)));
+    const source = snapshotDb.prepare(`SELECT * FROM ${quoteSqliteIdentifier(table.name)}`);
+    let batch = [], bytes = 0;
+    const insertBatch = async () => {
+      if (!batch.length) return;
       const params = [];
-      const valueGroups = batch.map((row) => {
-        const placeholders = row.map((value) => {
-          params.push(normalizePgValue(value));
-          return `$${params.length}`;
-        });
-        return `(${placeholders.join(', ')})`;
-      });
-      await sql.unsafe(
-        `INSERT INTO ${tableIdent} (${columnList}) VALUES ${valueGroups.join(', ')}`,
-        params
-      );
+      const groups = batch.map(row => `(${row.map(value => { params.push(value); return `$${params.length}`; }).join(', ')})`);
+      await sql.unsafe(`INSERT INTO ${tableIdent} (${columnList}) VALUES ${groups.join(', ')}`, params);
+      batch = []; bytes = 0;
+    };
+    for (const row of source.iterate()) {
+      const values = table.columns.map(column => normalizePgValue(row[column.name]));
+      const rowBytes = values.reduce((sum, value) => sum + (Buffer.isBuffer(value) ? value.length : typeof value === 'string' ? Buffer.byteLength(value) : 16), 0);
+      if (batch.length && (batch.length >= batchSize || bytes + rowBytes > 4 * 1024 * 1024)) await insertBatch();
+      batch.push(values); bytes += rowBytes;
     }
+    await insertBatch();
   }
-
-  const counts = Object.fromEntries(tables.map((table) => [table.name, table.rows.length]));
+  const counts = Object.fromEntries(tables.map(table => [table.name, table.count]));
   await sql.unsafe(`
     INSERT INTO ${POSTGRES_SYNC_META_TABLE}(id, sqlite_checksum_sha256, table_counts_json, synced_at)
     VALUES(1, $1, $2::jsonb, NOW())
     ON CONFLICT (id) DO UPDATE SET
       sqlite_checksum_sha256 = EXCLUDED.sqlite_checksum_sha256,
-      table_counts_json = EXCLUDED.table_counts_json,
+      table_counts_json = CASE WHEN $3 THEN EXCLUDED.table_counts_json ELSE ${POSTGRES_SYNC_META_TABLE}.table_counts_json || EXCLUDED.table_counts_json END,
       synced_at = NOW()
-  `, [checksum, JSON.stringify(counts)]);
+  `, [checksum, JSON.stringify(counts), fullMirror]);
 }
 
 
@@ -134,7 +169,8 @@ async function connectPostgresPersistence() {
 
   postgresClient = postgres(connectionString, {
     max: Number(process.env.PG_POOL_MAX || 2),
-    prepare: false
+    prepare: false,
+    onnotice: (notice) => { if (notice.severity !== 'NOTICE') console.warn('PostgreSQL:', notice.message); }
   });
 
   await postgresClient`SELECT 1`;
@@ -158,53 +194,90 @@ async function connectPostgresPersistence() {
   const result = await postgresClient.unsafe(
     `SELECT db_data, checksum_sha256, updated_at FROM ${POSTGRES_STATE_TABLE} WHERE id = 1`
   );
-  if (!result.length || !result[0].db_data) return null;
+  if (!result.length || !result[0].db_data) {
+    const existing = await postgresClient.unsafe("SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename NOT IN ('starclub_database_state','starclub_sync_meta')");
+    for (const { tablename } of existing) {
+      const rows = await postgresClient.unsafe(`SELECT 1 FROM ${quotePgIdentifier(tablename)} LIMIT 1`);
+      if (rows.length) throw new Error('PostgreSQL contains data but its Star Club snapshot is missing; refusing to overwrite. Restore from backup.');
+    }
+    return null;
+  }
 
   const data = Buffer.from(result[0].db_data);
   const actualChecksum = crypto.createHash('sha256').update(data).digest('hex');
   if (result[0].checksum_sha256 && result[0].checksum_sha256 !== actualChecksum) {
     throw new Error('PostgreSQL Star Club snapshot checksum mismatch');
   }
+  persistedChecksum = actualChecksum;
   return data;
 }
 
-function queuePostgresSnapshot(data) {
-  if (!postgresClient || !postgresPersistenceReady) return;
-  pendingPostgresSnapshot = {
-    data: Buffer.from(data),
-    tables: buildRelationalSnapshot()
-  };
-  if (postgresPersistWorker) return;
+function queuePostgresSnapshot() {
+  if (!postgresClient || !postgresPersistenceReady || persistenceTimer || postgresPersistWorker) return;
+  persistenceTimer = setTimeout(() => {
+    persistenceTimer = null;
+    flushDbPersistence().catch((error) => console.error('Star Club PostgreSQL persistence failed:', error.message || error));
+  }, 40);
+  persistenceTimer.unref?.();
+}
 
+function startPersistWorker() {
+  if (postgresPersistWorker) return postgresPersistWorker;
+  if (persistenceTimer) { clearTimeout(persistenceTimer); persistenceTimer = null; }
+  const generation = dirtyGeneration;
+  const fullMirror = forceFullMirror;
+  const names = takeDirtyTables();
+  let snapshot;
+  const snapshotPath = `${resolvedDbFile}.persist-${process.pid}-${crypto.randomBytes(5).toString('hex')}`;
+  let snapshotDb;
+  try {
+    fs.copyFileSync(resolvedDbFile, snapshotPath);
+    snapshotDb = new DatabaseSync(snapshotPath, { readOnly: true, enableForeignKeyConstraints: false });
+    snapshot = {
+      data: fs.readFileSync(snapshotPath),
+      tables: buildRelationalSnapshot(snapshotDb, fullMirror ? null : names)
+    };
+  } catch (error) {
+    try { snapshotDb?.close(); } catch {}
+    fs.rmSync(snapshotPath, { force: true });
+    for (const name of names) retryTables.add(name);
+    lastPostgresPersistError = error;
+    return Promise.reject(error);
+  }
+  const checksum = crypto.createHash('sha256').update(snapshot.data).digest('hex');
   postgresPersistWorker = (async () => {
-    while (pendingPostgresSnapshot) {
-      const snapshot = pendingPostgresSnapshot;
-      pendingPostgresSnapshot = null;
-      const checksum = crypto.createHash('sha256').update(snapshot.data).digest('hex');
-      try {
-        await postgresClient.begin(async (sql) => {
-          await sql.unsafe(`
-            INSERT INTO ${POSTGRES_STATE_TABLE}(id, db_data, checksum_sha256, updated_at)
-            VALUES(1, $1, $2, NOW())
-            ON CONFLICT (id) DO UPDATE SET
-              db_data = EXCLUDED.db_data,
-              checksum_sha256 = EXCLUDED.checksum_sha256,
-              updated_at = NOW()
-          `, [snapshot.data, checksum]);
-
-          await syncRelationalTablesToPostgres(sql, snapshot.tables, checksum);
-        });
-        lastPostgresPersistError = null;
-      } catch (error) {
-        lastPostgresPersistError = error;
-        if (!pendingPostgresSnapshot) pendingPostgresSnapshot = snapshot;
-        console.error('Star Club PostgreSQL persistence failed:', error.message || error);
-        break;
-      }
+    try {
+      await postgresClient.begin(async (sql) => {
+        // Serialize cooperating writers and refuse stale snapshots instead of overwriting newer data.
+        await sql.unsafe('SELECT pg_advisory_xact_lock(78341102)');
+        const previous = await sql.unsafe(`SELECT checksum_sha256 FROM ${POSTGRES_STATE_TABLE} WHERE id=1 FOR UPDATE`);
+        if ((previous[0]?.checksum_sha256 ?? null) !== persistedChecksum) {
+          throw new Error('PostgreSQL snapshot changed by another backend; stop this replica and restart from current PostgreSQL state');
+        }
+        await sql.unsafe(`
+          INSERT INTO ${POSTGRES_STATE_TABLE}(id, db_data, checksum_sha256, updated_at)
+          VALUES(1, $1, $2, NOW())
+          ON CONFLICT (id) DO UPDATE SET db_data = EXCLUDED.db_data,
+            checksum_sha256 = EXCLUDED.checksum_sha256, updated_at = NOW()
+        `, [snapshot.data, checksum]);
+        await syncRelationalTablesToPostgres(sql, snapshotDb, snapshot.tables, checksum, fullMirror);
+      });
+      for (const table of snapshot.tables) pgSchemaReady.add(table.name);
+      persistedChecksum = checksum;
+      persistedGeneration = generation;
+      forceFullMirror = false;
+      lastPostgresPersistError = null;
+    } catch (error) {
+      for (const name of names) retryTables.add(name);
+      lastPostgresPersistError = error;
+      throw error;
     }
   })().finally(() => {
-    postgresPersistWorker = null;
+    try { snapshotDb.close(); } finally {
+      try { fs.rmSync(snapshotPath, { force: true }); } finally { postgresPersistWorker = null; }
+    }
   });
+  return postgresPersistWorker;
 }
 
 function ensureDb() {
@@ -241,72 +314,30 @@ function convertRow(row = {}) {
 
 function saveDb() {
   ensureDb();
-  const data = Buffer.from(innerDb.export());
-  fs.writeFileSync(resolvedDbFile, data);
-  queuePostgresSnapshot(data);
+  if (!dirtyTrackingReady) return; // initialization is flushed once, after migrations/seed
+  if (!postgresPersistenceReady) return; // native SQLite has already committed to disk
+  dirtyGeneration += 1;
+  queuePostgresSnapshot();
 }
 
 class StatementWrapper {
-  constructor(sql) {
-    this.sql = sql;
-  }
-
-  _makeStatement(args) {
+  constructor(sql) { this.sql = sql; }
+  _call(method, args) {
     ensureDb();
-    const stmt = innerDb.prepare(this.sql);
-    try {
-      const params = normalizeParams(args, this.sql);
-      if (Array.isArray(params)) {
-        if (params.length) stmt.bind(params);
-      } else if (params && typeof params === 'object') {
-        stmt.bind(params);
-      }
-      return stmt;
-    } catch (error) {
-      // Do not leave an open SQLite statement if parameter binding fails.
-      stmt.free();
-      throw error;
-    }
+    const stmt = innerDb.native.prepare(this.sql);
+    const params = normalizeParams(args, this.sql);
+    return Array.isArray(params) ? stmt[method](...params) : stmt[method](params);
   }
-
   run(...args) {
-    const stmt = this._makeStatement(args);
-    let lastInsertRowid;
-    let changes;
-    try {
-      while (stmt.step()) {}
-      const rows = innerDb.exec('SELECT last_insert_rowid() AS id');
-      lastInsertRowid = rows?.[0]?.values?.[0]?.[0] ?? 0;
-      changes = innerDb.getRowsModified();
-    } finally {
-      // sql.js export() closes/reopens the SQLite connection. Free all active
-      // statements BEFORE saveDb() so the next request can safely prepare SQL.
-      stmt.free();
-    }
-    if (transactionDepth === 0) saveDb();
-    return { changes, lastInsertRowid };
+    const result = this._call('run', args);
+    if (transactionDepth === 0 && Number(result.changes)) saveDb();
+    return { changes: Number(result.changes), lastInsertRowid: Number(result.lastInsertRowid) };
   }
-
   get(...args) {
-    const stmt = this._makeStatement(args);
-    try {
-      if (!stmt.step()) return undefined;
-      return convertRow(stmt.getAsObject());
-    } finally {
-      stmt.free();
-    }
+    const row = this._call('get', args);
+    return row === undefined ? undefined : convertRow(row);
   }
-
-  all(...args) {
-    const stmt = this._makeStatement(args);
-    try {
-      const rows = [];
-      while (stmt.step()) rows.push(convertRow(stmt.getAsObject()));
-      return rows;
-    } finally {
-      stmt.free();
-    }
-  }
+  all(...args) { return this._call('all', args).map(convertRow); }
 }
 
 export const db = {
@@ -340,7 +371,7 @@ export const db = {
         // The old code decremented twice if saveDb() threw after COMMIT.
         transactionDepth -= 1;
       }
-      if (isOuterTransaction) {
+      if (isOuterTransaction && !operationError) {
         try {
           saveDb();
         } catch (error) {
@@ -916,6 +947,10 @@ export function migrate() {
 
 
 
+  if (!rewardProductColumns.has('is_archived')) {
+    innerDb.run('ALTER TABLE reward_products ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0');
+  }
+
   const productPricingInfo = innerDb.exec('PRAGMA table_info(products)');
   const productPricingColumns = new Set((productPricingInfo?.[0]?.values || []).map((row) => row[1]));
   if (!productPricingColumns.has('group_external_id')) innerDb.run('ALTER TABLE products ADD COLUMN group_external_id TEXT');
@@ -1073,7 +1108,8 @@ export function seed() {
   stores.forEach((s) => insertStore.run(s[0], s[0], s[1], s[2], s[3], s[4], '/assets/star.svg', t, t));
 
   const rewardsCount = db.prepare('SELECT COUNT(*) AS c FROM reward_products').get().c;
-  if (!rewardsCount) {
+  const rewardSeeded = db.prepare("SELECT value FROM settings WHERE key = 'reward_catalog_initialized'").get();
+  if (!rewardSeeded && !rewardsCount && allowInitialRewardSeed) {
     const insertReward = db.prepare(`
       INSERT INTO reward_products(name, image_url, stars_price, store_id, active_from, active_to, total_limit, per_client_limit, conditions, created_at, updated_at)
       VALUES(@name, @image_url, @stars_price, @store_id, @active_from, @active_to, @total_limit, @per_client_limit, @conditions, @created_at, @updated_at)
@@ -1088,6 +1124,8 @@ export function seed() {
       active_from: t, active_to: null, total_limit: null, per_client_limit: 3, created_at: t, updated_at: t
     }));
   }
+
+  setDefaultSetting('reward_catalog_initialized', true);
 
   const offersCount = db.prepare('SELECT COUNT(*) AS c FROM offers').get().c;
   if (!offersCount) {
@@ -1170,8 +1208,6 @@ export async function initDb() {
       'PostgreSQL is not connected. Add DATABASE_URL=${{Postgres.DATABASE_URL}} to this backend service in Railway Variables.'
     );
   }
-  const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
-  const SQL = await initSqlJs({ locateFile: () => wasmPath });
 
   let postgresSnapshot = null;
   if (postgresUrl) {
@@ -1185,45 +1221,42 @@ export async function initDb() {
   }
 
   if (postgresSnapshot?.length) {
-    innerDb = new SQL.Database(postgresSnapshot);
+    // Never use a bundled/test database in place of the persisted production state.
+    const temporary = `${resolvedDbFile}.restore-${process.pid}`;
+    fs.writeFileSync(temporary, postgresSnapshot, { mode: 0o600 });
+    fs.renameSync(temporary, resolvedDbFile);
+    // The authoritative snapshot is a standalone, committed SQLite file.
+    for (const suffix of ['-journal', '-wal', '-shm']) fs.rmSync(resolvedDbFile + suffix, { force: true });
     console.log('Star Club database: restored persistent state from PostgreSQL');
-  } else if (fs.existsSync(resolvedDbFile) && fs.statSync(resolvedDbFile).size > 0) {
-    innerDb = new SQL.Database(fs.readFileSync(resolvedDbFile));
-    console.log(postgresClient
-      ? 'Star Club database: importing bundled SQLite state into PostgreSQL'
-      : `Star Club database: using local SQLite file ${resolvedDbFile}`);
-  } else {
-    innerDb = new SQL.Database();
-    console.log(postgresClient
-      ? 'Star Club database: creating a new database and persisting it to PostgreSQL'
-      : 'Star Club database: creating a new local SQLite database');
   }
-
-  migrate();
-  seed();
+  innerDb = openNativeDb();
+  const integrity = innerDb.native.prepare('PRAGMA quick_check').all();
+  if (integrity.some(row => Object.values(row)[0] !== 'ok')) throw new Error('Star Club SQLite integrity check failed; restore from backup');
+  allowInitialRewardSeed = !innerDb.native.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='settings'").get();
+  // Run all schema updates in one transaction; no partial migrations.
+  db.transaction(() => { migrate(); seed(); })();
+  installDirtyTracking();
   initialized = true;
   postgresPersistenceReady = Boolean(postgresClient);
-  saveDb();
-  await flushDbPersistence();
-
   if (postgresClient) {
-    const tableCount = buildRelationalSnapshot().length;
-    console.log(`Star Club database: PostgreSQL persistence is ready (${tableCount} relational tables synchronized)`);
+    dirtyGeneration += 1;
+    await flushDbPersistence();
+    console.log('Star Club database: native SQLite + PostgreSQL persistence ready');
   }
 }
 
 export async function flushDbPersistence() {
-  if (pendingPostgresSnapshot && !postgresPersistWorker && postgresClient && postgresPersistenceReady) {
-    const snapshot = pendingPostgresSnapshot;
-    pendingPostgresSnapshot = null;
-    queuePostgresSnapshot(snapshot.data);
-  }
-  if (postgresPersistWorker) await postgresPersistWorker;
-  if (lastPostgresPersistError) throw lastPostgresPersistError;
+  if (!postgresPersistenceReady) return;
+  const target = dirtyGeneration;
+  while (persistedGeneration < target) await startPersistWorker();
+  // Another request may have committed while this snapshot was in flight.
+  if (persistedGeneration < dirtyGeneration) queuePostgresSnapshot();
 }
 
+export function hasDbPersistenceError() { return Boolean(lastPostgresPersistError); }
+
 export async function closeDb() {
-  if (innerDb) saveDb();
+  if (persistenceTimer) { clearTimeout(persistenceTimer); persistenceTimer = null; }
   try {
     await flushDbPersistence();
   } finally {
@@ -1232,6 +1265,15 @@ export async function closeDb() {
       postgresClient = null;
       postgresPersistenceReady = false;
     }
+    innerDb?.close();
+    innerDb = null;
+    initialized = false;
+    dirtyTrackingReady = false;
+    dirtyGeneration = persistedGeneration = 0;
+    forceFullMirror = true;
+    persistedChecksum = null;
+    lastPostgresPersistError = null;
+    retryTables.clear(); pgSchemaReady.clear();
   }
 }
 

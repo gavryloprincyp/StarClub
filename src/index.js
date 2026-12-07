@@ -8,7 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import QRCode from 'qrcode';
 import bwipjs from 'bwip-js';
-import { initDb, closeDb, db, nowIso, normalizePhone, randomToken, getOrCreateClientFromTelegram, createSession, getClientBySession, getSetting, awardStars, hashPassword, verifyPassword, getClientAvailableStars, getReservedStars, logAudit, generateCardNumber } from './db.js';
+import { initDb, closeDb, flushDbPersistence, hasDbPersistenceError, db, nowIso, normalizePhone, randomToken, getOrCreateClientFromTelegram, createSession, getClientBySession, getSetting, awardStars, hashPassword, verifyPassword, getClientAvailableStars, getReservedStars, logAudit, generateCardNumber } from './db.js';
 import { verifyTelegramInitData } from './telegram.js';
 import { startStarClubBot } from './bot.js';
 
@@ -28,6 +28,33 @@ app.use(cors());
 app.use(express.json({ limit: '16mb' }));
 app.use(morgan('dev'));
 app.use(express.static(path.join(__dirname, '..', 'public')));
+// A successful API response must not precede durable PostgreSQL storage.
+app.use('/api', async (req, res, next) => {
+  if (hasDbPersistenceError()) {
+    try { await flushDbPersistence(); }
+    catch { return res.status(503).json({ ok: false, error: 'DATABASE_PERSISTENCE_UNAVAILABLE' }); }
+  }
+  const end = res.end;
+  let ending = false;
+  res.end = function (...args) {
+    if (ending) return this;
+    ending = true;
+    if (res.headersSent) return end.apply(this, args);
+    flushDbPersistence().then(() => end.apply(this, args)).catch(error => {
+      console.error('Star Club PostgreSQL commit failed:', error.message || error);
+      if (res.destroyed) return;
+      if (res.headersSent) return res.destroy();
+      res.statusCode = 503;
+      res.removeHeader('Content-Length');
+      res.removeHeader('ETag');
+      res.removeHeader('Content-Encoding');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      end.call(res, JSON.stringify({ ok: false, error: 'DATABASE_PERSISTENCE_UNAVAILABLE' }));
+    });
+    return this;
+  };
+  next();
+});
 
 function parseCsvEnv(name) {
   return String(process.env[name] || '').split(',').map((v) => v.trim()).filter(Boolean);
@@ -1856,7 +1883,7 @@ function stampProgramMatchesItem(program, item = {}) {
 function findRewardProductForStamp(program, rewardItem = null) {
   const wanted = normalizeMatchValue(program.category);
   const rewardItemExternalId = String(rewardItem?.external_product_id || rewardItem?.product_id || '').trim();
-  let rows = db.prepare('SELECT * FROM reward_products WHERE is_active = 1 ORDER BY stars_price ASC, id ASC').all();
+  let rows = db.prepare('SELECT * FROM reward_products WHERE is_active = 1 AND COALESCE(is_archived, 0) = 0 ORDER BY stars_price ASC, id ASC').all();
 
   if (rewardItemExternalId) {
     const directItem = rows.find((r) => normalizeMatchValue(r.product_external_id) === normalizeMatchValue(rewardItemExternalId));
@@ -2454,7 +2481,7 @@ function resolvedRewardImage(item) {
 
 app.get('/api/client/rewards', clientAuth, (req, res) => {
   expireReservedRewardQrs(req.client.id);
-  const items = db.prepare('SELECT * FROM reward_products WHERE is_active = 1 AND COALESCE(is_program_reward, 0) = 0 ORDER BY stars_price ASC').all();
+  const items = db.prepare('SELECT * FROM reward_products WHERE is_active = 1 AND COALESCE(is_archived, 0) = 0 AND COALESCE(is_program_reward, 0) = 0 ORDER BY stars_price ASC').all();
   const available = getClientAvailableStars(req.client.id);
   res.json({ ok: true, available_stars: available, items: items.map((item) => ({
     ...item,
@@ -2464,7 +2491,7 @@ app.get('/api/client/rewards', clientAuth, (req, res) => {
 });
 
 app.post('/api/client/rewards/:id/create-qr', clientAuth, (req, res) => {
-  const reward = db.prepare('SELECT * FROM reward_products WHERE id = ? AND is_active = 1 AND COALESCE(is_program_reward, 0) = 0').get(req.params.id);
+  const reward = db.prepare('SELECT * FROM reward_products WHERE id = ? AND is_active = 1 AND COALESCE(is_archived, 0) = 0 AND COALESCE(is_program_reward, 0) = 0').get(req.params.id);
   if (!reward) return res.status(404).json({ ok: false, error: 'REWARD_NOT_FOUND' });
 
   const active = getActiveRewardQr(req.client.id, reward.id);
@@ -2721,7 +2748,7 @@ app.get('/api/1c/client/search', oneCAuth, (req, res) => {
   expireReservedRewardQrs();
   const client = findClientForOneC(req.query);
   if (!client) return res.json({ ok: true, found: false });
-  const rewards = db.prepare('SELECT id, name, stars_price FROM reward_products WHERE is_active = 1 AND COALESCE(is_program_reward, 0) = 0 AND stars_price <= ?').all(getClientAvailableStars(client.id));
+  const rewards = db.prepare('SELECT id, name, stars_price FROM reward_products WHERE is_active = 1 AND COALESCE(is_archived, 0) = 0 AND COALESCE(is_program_reward, 0) = 0 AND stars_price <= ?').all(getClientAvailableStars(client.id));
   const stamps = db.prepare(`SELECT p.code, p.name, COALESCE(sp.progress, 0) AS progress, p.required_qty, p.reward_stars FROM stamp_programs p LEFT JOIN client_stamp_progress sp ON sp.program_id = p.id AND sp.client_id = ? WHERE p.is_active = 1 ORDER BY p.id`).all(client.id);
   res.json({ ok: true, found: true, client: {
     card_number: client.card_number,
@@ -3819,7 +3846,7 @@ app.delete('/api/admin/stores/:id', adminAuth, (req, res) => {
 });
 
 app.get('/api/admin/catalog/rewards', adminAuth, (req, res) => {
-  res.json({ ok: true, items: db.prepare('SELECT * FROM reward_products ORDER BY id DESC').all().map((item) => ({ ...item, effective_image_url: resolvedRewardImage(item) })) });
+  res.json({ ok: true, items: db.prepare('SELECT * FROM reward_products WHERE COALESCE(is_archived, 0) = 0 AND COALESCE(is_program_reward, 0) = 0 ORDER BY id DESC').all().map((item) => ({ ...item, effective_image_url: resolvedRewardImage(item) })) });
 });
 
 function resolveRewardProductFromOneC(productExternalId) {
@@ -4507,9 +4534,13 @@ app.post('/api/admin/catalog/news', adminAuth, (req, res) => {
 app.delete('/api/admin/catalog/rewards/:id', adminAuth, (req, res) => {
   const existing = db.prepare('SELECT * FROM reward_products WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ ok: false, error: 'REWARD_NOT_FOUND' });
-  db.prepare('DELETE FROM reward_qrs WHERE reward_product_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM reward_products WHERE id = ?').run(req.params.id);
-  logAudit({ actorType: 'admin', actorId: 'admin', action: 'reward_product_deleted', entityType: 'reward_product', entityId: req.params.id, payload: {} });
+  if (Number(existing.is_archived)) return res.json({ ok: true });
+  db.transaction(() => {
+    // Keep all historical and issued QR records. Removing from the catalogue
+    // must not delete receipts, reservations, ledger references or program data.
+    db.prepare('UPDATE reward_products SET is_archived = 1, is_active = 0, updated_at = ? WHERE id = ?').run(nowIso(), req.params.id);
+    logAudit({ actorType: 'admin', actorId: String(req.admin.id), action: 'reward_product_deleted', entityType: 'reward_product', entityId: req.params.id, payload: {} });
+  })();
   res.json({ ok: true });
 });
 

@@ -381,7 +381,7 @@ async function rewards(editId=null){
     await api(edit?`/api/admin/catalog/rewards/${edit.id}`:'/api/admin/catalog/rewards',{method:edit?'PATCH':'POST',body:JSON.stringify(body)});
     rewards();
   };
-  $('#cancelEdit')?.addEventListener('click',()=>rewards());$$('[data-edit-reward]').forEach(b=>b.onclick=()=>rewards(b.dataset.editReward));$$('[data-delete-reward]').forEach(b=>b.onclick=async()=>{if(confirm('Видалити товар за зірки?')){await api(`/api/admin/catalog/rewards/${b.dataset.deleteReward}`,{method:'DELETE'});rewards();}});
+  $('#cancelEdit')?.addEventListener('click',()=>rewards());$$('[data-edit-reward]').forEach(b=>b.onclick=()=>rewards(b.dataset.editReward));$$('[data-delete-reward]').forEach(b=>b.onclick=async()=>{if(confirm('Прибрати товар за зірки з каталогу? Історія та видані QR-коди збережуться.')){b.disabled=true;try{await api(`/api/admin/catalog/rewards/${b.dataset.deleteReward}`,{method:'DELETE'});await rewards();}catch(err){b.disabled=false;}}});
 }
 
 async function stores(editId=null){

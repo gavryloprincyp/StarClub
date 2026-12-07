@@ -3622,3 +3622,28 @@ body.priceCheck-route{
   object-position:center;
   background:#fff;
 }
+
+/* Android Telegram: the result participates in the available-height flex layout.
+   Never place the card behind the fixed bottom navigation. */
+.priceCheck-route.price-check-android .price-check-screen.has-result .price-check-camera {
+  flex: 1 1 0; min-height: 0; max-height: none;
+}
+.priceCheck-route.price-check-android .price-check-screen.has-result .price-check-result-slot.visible {
+  position: relative; inset: auto; flex: 0 1 auto;
+  margin: 8px 10px 0; width: auto; min-width: 0; min-height: 0;
+  max-height: 100%; overflow-y: auto; overflow-x: hidden;
+  touch-action: pan-y; overscroll-behavior: contain;
+}
+.priceCheck-route.price-check-android .price-check-product-card {
+  min-height: 0; max-width: 100%; grid-template-rows: auto auto;
+  grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+  padding: 12px; gap: 8px 12px;
+}
+.priceCheck-route.price-check-android .price-check-product-card.not-found {
+  grid-template-columns: minmax(0, 48px) minmax(0, 1fr);
+}
+.priceCheck-route.price-check-android .price-check-product-media { height: clamp(86px, 24dvh, 160px); }
+.priceCheck-route.price-check-android .price-check-product-info { overflow-wrap: anywhere; }
+.priceCheck-route.price-check-android .price-check-price { white-space: normal; margin: 10px 0; }
+.priceCheck-route.price-check-android .price-check-actions { min-width: 0; height: auto; min-height: 44px; }
+.priceCheck-route.price-check-android .price-check-next { min-height: 44px; white-space: normal; }
