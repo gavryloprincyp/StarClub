@@ -1,0 +1,2167 @@
+{
+  "admin_sessions": {
+    "columns": [
+      {
+        "name": "token",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "admin_user_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "expires_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "admin_users": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "telegram_id",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "username",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "role",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "permissions_json",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "login",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "password_hash",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "password_set_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "audit_logs": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "actor_type",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "actor_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "action",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "entity_type",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "entity_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "payload_json",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "challenges": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "code",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "required_visits",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "min_total_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "reward_stars",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "period_type",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "store_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "category",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_repeatable",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_from",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_to",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "change_accrual_operations": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "card_token",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "amount_cents",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "stars_amount",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "status",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "operation_type",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "receipt_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "receipt_number",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "fiscal_receipt_number",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "store_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "store_name",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "cash_register",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "cashier",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "cancel_reason",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "ledger_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "completed_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "cancelled_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "client_challenge_days": {
+    "columns": [
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 1
+      },
+      {
+        "name": "challenge_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 2
+      },
+      {
+        "name": "day",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 3
+      },
+      {
+        "name": "receipt_id",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "client_challenge_rewards": {
+    "columns": [
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 1
+      },
+      {
+        "name": "challenge_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 2
+      },
+      {
+        "name": "period_key",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 3
+      },
+      {
+        "name": "awarded_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "client_stamp_progress": {
+    "columns": [
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 1
+      },
+      {
+        "name": "program_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 2
+      },
+      {
+        "name": "progress",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "completed_count",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "clients": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "telegram_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "phone",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "birth_date",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "favorite_store",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "email",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "marketing_allowed",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "consent_rules_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "consent_personal_data_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "consent_phone_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "consent_version",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "preferences",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "card_number",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "card_token",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "password_hash",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "password_set_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "stars_balance",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "profile_bonus_awarded",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_blocked",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "registered_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "last_purchase_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "home_banners": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "title",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "text",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "tag",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "source_type",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "source_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "link_route",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "sort_order",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "news": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "title",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "text",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "tag",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "offers": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "type",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "product_external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "category",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "target_type",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "target_value",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "price_mode",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "price_value",
+        "type": "REAL",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "priority",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "parent_offer_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "visible_in_app",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "rounding_mode",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "club_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "max_club_qty_per_receipt",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "old_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "calculated_old_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "calculated_new_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "manual_old_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "use_manual_old_price",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "manual_new_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "use_manual_new_price",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "stars_multiplier",
+        "type": "REAL",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "tiers_json",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "store_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "audience",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_from",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_to",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "personal_coupons": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "code",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "product_external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "product_name",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "discount_percent",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "max_units",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "status",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "expires_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "used_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_by_admin_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "banner_title",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "banner_text",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "banner_image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "show_as_banner",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "notified_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "product_barcodes": {
+    "columns": [
+      {
+        "name": "barcode",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "product_id",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "is_primary",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "product_images": {
+    "columns": [
+      {
+        "name": "product_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "mime_type",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "image_data",
+        "type": "BLOB",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "product_store_prices": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "product_id",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "store_id",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "synced_price_cents",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "manual_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "use_manual_price",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "synced_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "products": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "category",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "group_external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "group_name",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "group_path_json",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_alcohol",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_tobacco",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_min_margin",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "no_star_accrual",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "no_redeem",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "promo_offers": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "type",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "current_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "old_price_cents",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "badge",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "store_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_from",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_to",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "source_offer_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "receipt_items": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "receipt_id",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "product_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "external_product_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "category",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "qty",
+        "type": "REAL",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "price_cents",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "line_total_cents",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "is_alcohol",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_tobacco",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_min_margin",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "no_star_accrual",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "no_redeem",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "receipts": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "fiscal_number",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "store_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "cash_register",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "cashier",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "total_cents",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "eligible_cents",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "excluded_cents",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "stars_accrued",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "stars_spent",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "club_conditions_json",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_return",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "original_receipt_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "purchased_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "reward_products": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "product_external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "stars_price",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "store_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_from",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "active_to",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "total_limit",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "per_client_limit",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "issued_count",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "conditions",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "is_program_reward",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "is_archived",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "reward_qrs": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "reward_product_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "token",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "status",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "stars_reserved",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "source_type",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "program_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "receipt_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "expires_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "used_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "canceled_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "sessions": {
+    "columns": [
+      {
+        "name": "token",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "expires_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "settings": {
+    "columns": [
+      {
+        "name": "key",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "value",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "stamp_programs": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "code",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "category",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "target_type",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "target_value",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "target_name",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "required_qty",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "reward_stars",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "is_repeatable",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "star_accrual_exclusions": {
+    "columns": [
+      {
+        "name": "product_external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_by",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "star_accrual_group_exclusions": {
+    "columns": [
+      {
+        "name": "group_external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "group_name",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_by",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "star_ledger": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "type",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "amount",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "balance_after",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "source",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "receipt_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "reward_qr_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "stores": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "external_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "name",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "address",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "work_hours",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "phone",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "image_url",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "source",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "synced_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "is_active",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      }
+    ],
+    "identity": false
+  },
+  "support_messages": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "ticket_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "sender_type",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "sender_id",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "message",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  },
+  "support_tickets": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 1
+      },
+      {
+        "name": "client_id",
+        "type": "INTEGER",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "subject",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "status",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "assigned_admin_id",
+        "type": "INTEGER",
+        "notnull": false,
+        "pk": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": true,
+        "pk": 0
+      },
+      {
+        "name": "closed_at",
+        "type": "TEXT",
+        "notnull": false,
+        "pk": 0
+      }
+    ],
+    "identity": true
+  }
+}
