@@ -10,7 +10,11 @@
     "bot": "RUN_BOT=true node src/bot.js",
     "seed": "node src/seed.js",
     "check": "node --check src/index.js && node --check src/db.js && node --check src/telegram.js && node --check public/app.js && node --check public/admin.js",
-    "migrate:postgres": "node scripts/migrate-sqlite-to-postgres.js"
+    "migrate:postgres": "node scripts/migrate-sqlite-to-postgres.js",
+    "start:miniapp": "node src/gateway-start.js miniapp",
+    "start:admin": "node src/gateway-start.js admin",
+    "start:worker": "node src/worker-start.js",
+    "test:split": "node --test scripts/test-split.mjs"
   },
   "engines": {
     "node": ">=22.13.0 <23"

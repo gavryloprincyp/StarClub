@@ -5270,7 +5270,7 @@ let runningBot = null;
 let cleanupTimer = null;
 let shuttingDown = false;
 
-const server = app.listen(port, async () => {
+const server = app.listen(port, ...(process.env.STARCLUB_ROLE === 'worker' ? ['::'] : []), async () => {
   console.log(`Star Club prototype is running on http://localhost:${port}`);
 
   try {
