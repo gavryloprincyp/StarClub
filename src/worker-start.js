@@ -1,5 +1,9 @@
 import dotenv from 'dotenv';
 import postgres from 'postgres';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { inspectWorkerDatabase } from './worker-bootstrap.js';
 dotenv.config();
 process.env.RUN_BOT = 'false';
 process.env.STARCLUB_ROLE = 'worker';
@@ -19,11 +23,13 @@ if (url) {
     const [result] = await guard`SELECT pg_try_advisory_lock(78341103) AS locked`;
     if (!result?.locked) throw new Error('Another StarClub Worker owns the database. Stop it before starting this deployment.');
     ownsLock = true;
-    const [state] = await guard`SELECT to_regclass('starclub_database_state') AS relation`;
-    if (!state?.relation) throw new Error('Existing StarClub snapshot table is missing; refusing to initialize or overwrite data.');
-    const [snapshot] = await guard`SELECT EXISTS(SELECT 1 FROM starclub_database_state WHERE id=1 AND octet_length(db_data)>0) AS present`;
-    if (!snapshot?.present) throw new Error('Existing StarClub snapshot is missing; refusing to initialize or overwrite data.');
-    console.log('StarClub Worker: exclusive database session acquired; existing snapshot found');
+    const mode = await inspectWorkerDatabase(guard, process.env.STARCLUB_ALLOW_EMPTY_DB_INIT === 'true');
+    // PostgreSQL is authoritative. Never load a bundled SQLite file or touch an older mounted volume.
+    process.env.DATABASE_FILE = join(mkdtempSync(join(tmpdir(), 'starclub-worker-')), 'star-club.sqlite');
+    process.env.STARCLUB_WORKER_DB_MODE = mode;
+    console.log(mode === 'restore'
+      ? 'StarClub Worker: exclusive database session acquired; existing snapshot found'
+      : 'StarClub Worker: exclusive database session acquired; initializing explicitly authorized empty database');
     const keepAlive = setInterval(() => { guard`SELECT 1`.catch(() => process.exit(1)); }, 10000);
     keepAlive.unref();
   } catch (err) { ownsLock = false; await guard.end({timeout:2}); throw err; }

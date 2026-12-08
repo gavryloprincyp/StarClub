@@ -1238,6 +1238,10 @@ export async function initDb() {
     }
   }
 
+  // A Worker must never silently initialize if its previously validated snapshot disappeared.
+  if (process.env.STARCLUB_ROLE === 'worker' && postgresUrl && !postgresSnapshot?.length && process.env.STARCLUB_WORKER_DB_MODE !== 'initialize') {
+    throw new Error('Expected StarClub snapshot disappeared; refusing to initialize or overwrite data.');
+  }
   if (postgresSnapshot?.length) {
     // Never use a bundled/test database in place of the persisted production state.
     const temporary = `${resolvedDbFile}.restore-${process.pid}`;
