@@ -5051,7 +5051,7 @@ app.get('/api/admin/summary', adminAuth, (req, res) => {
       stars_accrued:Number(receipts.accrued||0),
       cash_change_stars:Number(cashAccrued||0),
       stars_spent:Number(receipts.spent||0),
-      rewards_used:db.prepare('SELECT COUNT(*) c FROM reward_qrs WHERE status="used"').get().c,
+      rewards_used:db.prepare('SELECT COUNT(*) c FROM reward_qrs WHERE status = ?').get('used').c,
       top_stores:topStores.map(x=>({...x,total_uah:money(x.total_cents)})),
       top_products:topProducts.map(x=>({...x,total_uah:money(x.total_cents)}))
     }
