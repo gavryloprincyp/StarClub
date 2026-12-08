@@ -11,7 +11,16 @@ function normalizeUrl(value, fallback) {
 
 export function createStarClubBot() {
   const token = process.env.BOT_TOKEN;
-  const webAppUrl = 'https://web-production-83a01.up.railway.app';
+  const webAppUrl = normalizeUrl(
+  process.env.WEB_APP_URL,
+  process.env.RAILWAY_PUBLIC_DOMAIN
+    ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+    : ''
+);
+
+if (!webAppUrl) {
+  throw new Error('WEB_APP_URL is not configured');
+}
   const adminUrl = `${webAppUrl}/admin`;
   const adminDesktopUrl = `${webAppUrl}/admin-desktop`;
 
