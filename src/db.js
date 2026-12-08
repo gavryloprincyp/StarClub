@@ -130,7 +130,15 @@ async function syncRelationalTablesToPostgres(sql, snapshotDb, tables, checksum,
 
     const columnList = table.columns.map(column => quotePgIdentifier(column.name)).join(', ');
     const batchSize = Math.max(1, Math.min(250, Math.floor(60000 / table.columns.length)));
-    const source = snapshotDb.prepare(`SELECT * FROM ${quoteSqliteIdentifier(table.name)}`);
+    // Read complete, bounded SQLite pages synchronously. Never hold a native
+    // StatementSync iterator open across an awaited PostgreSQL operation.
+    // The snapshot is immutable and every application table is a rowid table.
+    const sqliteTable = quoteSqliteIdentifier(table.name);
+    const pageSize = table.columns.some(column => column.pgType === 'BYTEA') ? Math.min(batchSize, 8) : batchSize;
+    const firstPageSql = `SELECT *, CAST(rowid AS TEXT) AS __starclub_mirror_rowid FROM ${sqliteTable} ORDER BY rowid LIMIT ?`;
+    const nextPageSql = `SELECT *, CAST(rowid AS TEXT) AS __starclub_mirror_rowid FROM ${sqliteTable} WHERE rowid > CAST(? AS INTEGER) ORDER BY rowid LIMIT ?`;
+    let lastRowid = null;
+    let copied = 0;
     let batch = [], bytes = 0;
     const insertBatch = async () => {
       if (!batch.length) return;
@@ -139,13 +147,23 @@ async function syncRelationalTablesToPostgres(sql, snapshotDb, tables, checksum,
       await sql.unsafe(`INSERT INTO ${tableIdent} (${columnList}) VALUES ${groups.join(', ')}`, params);
       batch = []; bytes = 0;
     };
-    for (const row of source.iterate()) {
-      const values = table.columns.map(column => normalizePgValue(row[column.name]));
-      const rowBytes = values.reduce((sum, value) => sum + (Buffer.isBuffer(value) ? value.length : typeof value === 'string' ? Buffer.byteLength(value) : 16), 0);
-      if (batch.length && (batch.length >= batchSize || bytes + rowBytes > 4 * 1024 * 1024)) await insertBatch();
-      batch.push(values); bytes += rowBytes;
+    while (true) {
+      const rows = lastRowid === null
+        ? snapshotDb.prepare(firstPageSql).all(pageSize)
+        : snapshotDb.prepare(nextPageSql).all(lastRowid, pageSize);
+      if (!rows.length) break;
+      lastRowid = rows[rows.length - 1].__starclub_mirror_rowid;
+      for (const row of rows) {
+        const values = table.columns.map(column => normalizePgValue(row[column.name]));
+        const rowBytes = values.reduce((sum, value) => sum + (Buffer.isBuffer(value) ? value.length : typeof value === 'string' ? Buffer.byteLength(value) : 16), 0);
+        if (batch.length && (batch.length >= batchSize || bytes + rowBytes > 4 * 1024 * 1024)) await insertBatch();
+        batch.push(values); bytes += rowBytes;
+        copied += 1;
+      }
+      if (rows.length < pageSize) break;
     }
     await insertBatch();
+    if (copied !== table.count) throw new Error(`PostgreSQL mirror row count mismatch for ${table.name}: expected ${table.count}, copied ${copied}`);
   }
   const counts = Object.fromEntries(tables.map(table => [table.name, table.count]));
   await sql.unsafe(`
