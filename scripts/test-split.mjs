@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
 import { once } from 'node:events';
+import crypto from 'node:crypto';
 const pause = ms => new Promise(r=>setTimeout(r,ms));
 async function freePort() {
   const server=net.createServer(); server.listen(0,'127.0.0.1'); await once(server,'listening');
@@ -13,7 +14,15 @@ async function freePort() {
 }
 const cleanEnv = {...process.env};
 for (const key of Object.keys(cleanEnv)) if (/^RAILWAY_|^(DATABASE_URL|POSTGRES_URL|DATABASE_FILE|BOT_TOKEN|NODE_OPTIONS|CORE_API_URL|ADMIN_INTERNAL_URL|RUN_BOT|STARCLUB_ROLE|ADMIN_API_KEY|ONE_C_API_TOKEN)$/.test(key)) delete cleanEnv[key];
-const baseEnv={...cleanEnv,NODE_ENV:'test',RUN_BOT:'false',ALLOW_DEV_LOGIN:'true',ADMIN_API_KEY:'split-admin-test',ONE_C_API_TOKEN:'split-1c-test',STARCLUB_LOCAL_TEST:'true'};
+const testBotToken='987654321:synthetic-local-test-token';
+function signedInitData(token) {
+  const params=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id:99987654321,first_name:'Split test'})});
+  const data=[...params.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>`${k}=${v}`).join('\n');
+  const secret=crypto.createHmac('sha256','WebAppData').update(token).digest();
+  params.set('hash',crypto.createHmac('sha256',secret).update(data).digest('hex'));
+  return params.toString();
+}
+const baseEnv={...cleanEnv,BOT_TOKEN:testBotToken,NODE_ENV:'test',RUN_BOT:'false',ALLOW_DEV_LOGIN:'true',ADMIN_API_KEY:'split-admin-test',ONE_C_API_TOKEN:'split-1c-test',STARCLUB_LOCAL_TEST:'true'};
 async function stop(child) { if (!child || child.exitCode!==null || child.signalCode!==null) return; const exited=once(child,'exit'); child.kill('SIGTERM'); const timer=setTimeout(()=>child.kill('SIGKILL'),4000); try {await exited;} finally {clearTimeout(timer);} }
 async function waitFor(url,child) { for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error(`Process exited: ${child.logs}`); try{if((await fetch(url,{signal:AbortSignal.timeout(500)})).ok)return;}catch{} await pause(100);}throw Error(`Service not ready: ${child.logs}`); }
 function launch(args,env) {const child=spawn(process.execPath,args,{env:{...baseEnv,...env},stdio:['ignore','pipe','pipe']});child.logs='';for(const stream of [child.stdout,child.stderr]) stream.on('data',b=>child.logs+=b.toString());return child;}
@@ -44,7 +53,9 @@ test('three processes: unchanged 1C, client and admin API; binary proxy; failure
     }
     const upload=await json(await post(miniUrl+'/api/1c/products/image',{external_id:'split-product-001',image_base64:png},oneC));
     const image=await fetch(miniUrl+upload.image_url);assert.equal(image.status,200); assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'),png);
-    const auth=await json(await post(miniUrl+'/api/auth/telegram',{devUser:{id:'99987654321',first_name:'Split test'}}));
+    const badAuth=await json(await post(miniUrl+'/api/auth/telegram',{initData:signedInitData('987654321:wrong-token')}),401);
+    assert.equal(badAuth.detail,'invalid hash');
+    const auth=await json(await post(miniUrl+'/api/auth/telegram',{initData:signedInitData(testBotToken)}));
     const client={authorization:`Bearer ${auth.session.token}`};
     const card=await json(await fetch(miniUrl+'/api/client/card',{headers:client}));
     for(const [i,price] of [1000,2000,3000,4000].entries()){
