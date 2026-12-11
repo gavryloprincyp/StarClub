@@ -9,23 +9,9 @@ function normalizeUrl(value, fallback) {
   return raw.replace(/\/$/, '');
 }
 
-// Use the domain of the current environment, not a hard-coded production URL.
-export function resolveBotWebAppUrl(env = process.env) {
-  const webAppUrl = normalizeUrl(
-    env.WEB_APP_URL,
-    env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : env.APP_URL
-  );
-  let parsed;
-  try { parsed = new URL(webAppUrl); } catch {}
-  if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') {
-    throw new Error('WEB_APP_URL must be configured as an HTTPS origin');
-  }
-  return parsed.origin;
-}
-
 export function createStarClubBot() {
   const token = process.env.BOT_TOKEN;
-  const webAppUrl = resolveBotWebAppUrl();
+  const webAppUrl = 'https://web-production-83a01.up.railway.app';
   const adminUrl = `${webAppUrl}/admin`;
   const adminDesktopUrl = `${webAppUrl}/admin-desktop`;
 
