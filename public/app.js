@@ -60,6 +60,45 @@ function toast(text) {
   setTimeout(() => $toast.classList.remove('show'), 2600);
 }
 
+// Use Telegram's native Mini App shortcut, never a shortcut to the bot chat.
+let homeScreenShortcutStatus = null;
+let homeScreenShortcutInitialized = false;
+
+function supportsHomeScreenShortcut() {
+  return typeof tg?.addToHomeScreen === 'function'
+    && typeof tg?.isVersionAtLeast === 'function'
+    && tg.isVersionAtLeast('8.0');
+}
+
+function initHomeScreenShortcut() {
+  if (homeScreenShortcutInitialized || !supportsHomeScreenShortcut()) return;
+  homeScreenShortcutInitialized = true;
+  try {
+    tg.onEvent?.('homeScreenAdded', () => {
+      homeScreenShortcutStatus = 'added';
+      toast('Star Club додано на головний екран');
+    });
+    tg.checkHomeScreenStatus?.((status) => {
+      homeScreenShortcutStatus = status;
+    });
+  } catch { /* The native add action remains available if status cannot be checked. */ }
+}
+
+function addStarClubToHomeScreen() {
+  if (!supportsHomeScreenShortcut()) {
+    return toast('Відкрийте Star Club у новій версії Telegram на телефоні');
+  }
+  if (homeScreenShortcutStatus === 'unsupported') {
+    return toast('На цьому пристрої додавання ярлика недоступне');
+  }
+  try {
+    // Must run directly in the user's click handler for Telegram to accept it.
+    tg.addToHomeScreen();
+  } catch {
+    toast('Не вдалося додати ярлик. Оновіть Telegram та спробуйте ще раз');
+  }
+}
+
 function playAppNotificationSound() {
   try { tg?.HapticFeedback?.notificationOccurred?.('success'); } catch {}
   try {
@@ -2273,6 +2312,7 @@ function profileScreen() {
         <p class="small">Заповнено ${c.profile_progress.completed} з ${c.profile_progress.total} полів</p>
       </section>
       <button class="btn" data-route="register">Редагувати профіль</button>
+      <button class="btn secondary" type="button" data-add-home-screen>Додати на головний екран</button>
       <button class="btn secondary" data-logout>Вийти з акаунта</button>
     </div>
   `;
@@ -2596,6 +2636,11 @@ function bindEvents() {
   document.querySelectorAll('[data-back="1"]').forEach((el) => el.onclick = () => setRoute(state.client?.registered ? 'home' : 'start'));
   document.querySelectorAll('[data-offer-tab]').forEach((el) => el.onclick = () => { state.data.offerTab = el.dataset.offerTab; render({ reuseLoaded: true }); });
   document.querySelectorAll('[data-history-filter]').forEach((el) => el.onclick = () => { state.data.historyFilter = el.dataset.historyFilter; render({ reuseLoaded: true }); });
+  const homeScreenShortcutButton = document.querySelector('[data-add-home-screen]');
+  if (homeScreenShortcutButton) {
+    homeScreenShortcutButton.onclick = addStarClubToHomeScreen;
+    initHomeScreenShortcut();
+  }
   document.querySelectorAll('[data-logout]').forEach((el) => el.onclick = () => { localStorage.removeItem('starclub_session'); localStorage.removeItem('starclub_route'); location.reload(); });
   document.querySelectorAll('[data-show-cashier]').forEach((el) => el.onclick = () => showCashierModal(el.dataset.cardNumber));
   document.querySelectorAll('[data-close-modal]').forEach((el) => el.onclick = () => el.closest('.modal-backdrop')?.remove());
